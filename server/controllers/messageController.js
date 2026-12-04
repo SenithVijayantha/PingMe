@@ -11,24 +11,11 @@ export const getUsersForSidebar = async (req, res) => {
       "-password"
     );
 
-    // Count unseen messages
-    const unseenMessages = {};
-    const promises = filteredUsers.map(async (user) => {
-      const messages = await Message.find({
-        senderId: user._id, // the other user’s ID (who sent the messages)
-        receiverId: userId, // the currently logged-in user (the one viewing the sidebar)
-        seen: false,
-      });
-
-      if (messages.length > 0) {
-        unseenMessages[user._id] = messages.length;
-      }
-    });
-
-    // Wait for all asynchronous message queries to complete before continuing.
-    // Using Promise.all allows all database calls to run in parallel instead of sequentially,
-    // improving performance and ensuring unseenMessages is fully populated.
-    await Promise.all(promises);
+    const counts = await Message.aggregate([
+      { $match: { receiverId: userId, seen: false } },
+      { $group: { _id: "$senderId", count: { $sum: 1 } } },
+    ]);
+    const unseenMessages = Object.fromEntries(counts.map(({ _id, count }) => [String(_id), count]));
 
     return res
       .status(200)

@@ -19,6 +19,8 @@ const messageSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+messageSchema.index({ receiverId: 1, seen: 1, senderId: 1 });
+
 const Message = mongoose.model("Message", messageSchema);
 
 export default Message;
