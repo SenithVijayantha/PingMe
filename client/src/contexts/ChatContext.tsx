@@ -85,6 +85,17 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     [axios, mergeMessages],
   );
 
+  useEffect(() => {
+    if (!socket) return;
+    const refresh = async () => {
+      if (selectedUser) await getMessages(selectedUser._id);
+      await getUsers();
+    };
+    const onConnect = () => { void refresh(); };
+    socket.on("connect", onConnect);
+    return () => { socket.off("connect", onConnect); };
+  }, [socket, selectedUser, getMessages, getUsers]);
+
   //   send messages to selected user
   const sendMessage = async (messageData: {
     text?: string;
