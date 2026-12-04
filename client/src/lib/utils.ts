@@ -12,6 +12,8 @@ export function formatDate(date: string | Date): string {
   return Number.isNaN(parsed.getTime()) ? "" : timeFormatter.format(parsed);
 }
 
+export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+
 export function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

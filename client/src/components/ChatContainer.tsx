@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 
-import { formatDate, readFileAsDataUrl, cn } from "@/lib/utils";
+import { formatDate, MAX_IMAGE_BYTES, readFileAsDataUrl, cn } from "@/lib/utils";
 import { useChat } from "@/contexts/ChatContext";
 import { useAuth } from "@/contexts/AuthContext";
 import type { Message } from "../types";
@@ -112,6 +112,11 @@ const ChatContainer = () => {
 
     if (!file) return;
 
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast.error("Choose an image of 3 MiB or smaller");
+      input.value = "";
+      return;
+    }
     if (!file.type.startsWith("image/")) {
       toast.error("Select an image file");
       input.value = "";

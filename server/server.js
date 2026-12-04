@@ -22,7 +22,6 @@ const allowedOrigins = [
 ];
 
 // Middleware
-app.use(express.json({ limit: "4mb" }));
 app.use(cookieParser());
 app.use(
   cors({
@@ -30,6 +29,25 @@ app.use(
     credentials: true, // allow cookies to be sent
   }),
 );
+
+// Allow room for base64 encoding and the surrounding JSON.
+app.use(express.json({ limit: "5mb" }));
+app.use((error, req, res, next) => {
+  if (error.type === "entity.too.large") {
+    return res.status(413).json({ success: false, message: "Request too large. Images must be 3 MiB or smaller." });
+  }
+  next(error);
+});
+app.use((req, res, next) => {
+  for (const image of [req.body?.image, req.body?.profilePic]) {
+    if (typeof image !== "string" || !image.startsWith("data:")) continue;
+    const payload = image.slice(image.indexOf(",") + 1);
+    if (Buffer.byteLength(payload, "base64") > 3 * 1024 * 1024) {
+      return res.status(413).json({ success: false, message: "Images must be 3 MiB or smaller" });
+    }
+  }
+  next();
+});
 
 // routes
 app.get("/api/status", (req, res) => {

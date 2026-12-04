@@ -129,7 +129,7 @@ The local base URL is `http://localhost:5000/api`. Paths below are relative to t
 | GET | `/messages/users` | Yes | List other users and unread counts by sender |
 | GET | `/messages/:id` | Yes | Load up to 50 messages and mark incoming messages on that page as seen. Pass the returned `nextCursor` as `before` for older messages |
 | PUT | `/messages/mark/:id` | Yes | Mark a received message as seen |
-| POST | `/messages/send/:id` | Yes | Send `text` or an `image` data URL to the recipient |
+| POST | `/messages/send/:id` | Yes | Send `text` or an `image` data URL to the recipient. Chat and profile images support up to 3 MiB |
 
 For example, send this JSON body to `POST /api/messages/send/:id` with a signed-in session and a recipient ID from `GET /api/messages/users`.
 
