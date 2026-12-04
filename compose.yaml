@@ -1,0 +1,41 @@
+services:
+  mongo:
+    image: mongo:latest
+    pull_policy: never
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand('ping').ok ? 0 : 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  server:
+    build:
+      context: ./server
+      dockerfile: ../Dockerfile
+    env_file: ./server/.env
+    environment:
+      MONGO_URI: mongodb://mongo:27017/pingme
+      NODE_ENV: dev
+      PORT: "5000"
+    ports:
+      - "127.0.0.1:5000:5000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  client:
+    build:
+      context: ./client
+      dockerfile: ../Dockerfile
+    command: ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
+    environment:
+      NEXT_PUBLIC_BACKEND_URL: http://localhost:5000
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - server
+
+volumes:
+  mongo-data:

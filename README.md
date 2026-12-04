@@ -17,7 +17,7 @@ This is a full-stack real-time chat application built with the MERN stack (Mongo
 -   React
 -   Socket.io-client
 -   Axios
--   React Router
+-   Next.js App Router (TypeScript)
 -   Tailwind CSS
 
 **Backend:**
@@ -31,9 +31,25 @@ This is a full-stack real-time chat application built with the MERN stack (Mongo
 
 ## Getting Started
 
+### Run locally with Docker Compose
+
+From the repository root, copy `server/.env.example` to `server/.env` and set
+`JWT_SECRET` to a random secret. Add Cloudinary credentials to enable image
+uploads. Compose supplies the MongoDB connection and browser API URL.
+
+```bash
+docker compose up -d --build
+```
+
+Open [PingMe](http://localhost:5173). The [API status endpoint](http://localhost:5000/api/status)
+is also available locally. Compose uses the installed `mongo:latest` image
+(run `docker pull mongo:latest` once if needed) and stores chat data in a named
+volume. Run `docker compose down` to stop the stack and keep the data.
+After editing application code, rerun the startup command to rebuild.
+
 ### Prerequisites
 
--   Node.js (v14 or later)
+-   Node.js (20.9 or later)
 -   npm
 -   MongoDB Atlas account or local MongoDB installation
 
@@ -83,7 +99,7 @@ CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 Create a `.env` file in the `client` directory and add the following environment variable:
 
 ```
-VITE_BACKEND_URL=http://localhost:5000
+NEXT_PUBLIC_BACKEND_URL=http://localhost:5000
 ```
 
 ### Running the Application
@@ -95,12 +111,13 @@ VITE_BACKEND_URL=http://localhost:5000
     npm start
     ```
 
-2.  **Start the client:**
+2.  **Start the client in a second terminal from the repository root:**
 
     ```bash
-    cd ../client
+    cd client
     npm run dev
     ```
 
-The application will be available at `http://localhost:3000`.
+The application will be available at `http://localhost:5173`.
 
+For production, set `NEXT_PUBLIC_BACKEND_URL` before building. In `client/`, run `npm run build` followed by `npm start`. Use a frontend origin allowed by the Express backend for cookie-based sessions.
