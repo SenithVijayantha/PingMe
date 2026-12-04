@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import cloudinary from "../config/cloudinary.js";
 import Message from "../models/messageModel.js";
 import User from "../models/userModel.js";
@@ -105,10 +106,21 @@ export const markMessagesAsSeen = async (req, res) => {
 // Send message to a user
 export const sendMessage = async (req, res) => {
   try {
-    const { text, image } = req.body;
+    const { text, image } = req.body ?? {};
     const receiverId = req.params.id;
     const senderId = req.user._id;
 
+    if ((text != null && typeof text !== "string") ||
+        (image != null && (typeof image !== "string" || !/^data:image\/[\w.+-]+;base64,[a-z\d+/]+=*$/i.test(image))) ||
+        (!text?.trim() && !image)) {
+      return res.status(400).json({ success: false, message: "Provide text or an image" });
+    }
+    if (!mongoose.isObjectIdOrHexString(receiverId)) {
+      return res.status(400).json({ success: false, message: "Invalid recipient" });
+    }
+    if (!await User.exists({ _id: receiverId })) {
+      return res.status(404).json({ success: false, message: "Recipient not found" });
+    }
     let imageUrl;
     if (image) {
       const uploadResponse = await cloudinary.uploader.upload(image);
