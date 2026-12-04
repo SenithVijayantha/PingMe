@@ -21,7 +21,7 @@ export interface ChatContextValue {
   sendMessage: (messageData: {
     text?: string;
     image?: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   getMessages: (userId: string) => Promise<void>;
   setSelectedUser: Dispatch<SetStateAction<User | null>>;
   unseenMessages: UnseenMessages;
@@ -101,7 +101,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     text?: string;
     image?: string;
   }) => {
-    if (!selectedUser) return;
+    if (!selectedUser) return false;
 
     if (messageData.image) {
       setIsUploading(true);
@@ -113,6 +113,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
       );
       if (data.success) {
         mergeMessages(selectedUser._id, [data.newMessage]);
+        return true;
       } else {
         toast.error("Failed to send the message");
       }
@@ -120,8 +121,9 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
       console.error(error);
       toast.error("Failed to send the message");
     } finally {
-      setIsUploading(false);
+      if (messageData.image) setIsUploading(false);
     }
+    return false;
   };
 
   // Listens for incoming messages via socket.

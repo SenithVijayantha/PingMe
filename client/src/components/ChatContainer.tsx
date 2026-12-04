@@ -86,17 +86,24 @@ const ChatContainer = () => {
   const scrollEnd = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [messageTextInput, setMessageTextInput] = useState("");
-
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const pendingText = useRef(new Set<string>());
   const selectedUserId = selectedUser?._id;
+  const messageTextInput = selectedUserId ? drafts[selectedUserId] ?? "" : "";
 
   const handleSendMessage = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    if (messageTextInput.trim() === "") return;
-
-    await sendMessage({ text: messageTextInput.trim() });
-    setMessageTextInput("");
+    if (!selectedUserId || !messageTextInput.trim() || pendingText.current.has(selectedUserId)) return;
+    pendingText.current.add(selectedUserId);
+    try {
+      if (await sendMessage({ text: messageTextInput.trim() })) {
+        setDrafts((current) => current[selectedUserId] === messageTextInput
+          ? { ...current, [selectedUserId]: "" } : current);
+      }
+    } finally {
+      pendingText.current.delete(selectedUserId);
+    }
   };
 
   const handleSendImage = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -221,7 +228,10 @@ const ChatContainer = () => {
         <Input
           type="text"
           value={messageTextInput}
-          onChange={(e) => setMessageTextInput(e.target.value)}
+          onChange={(e) => {
+              const text = e.target.value;
+              setDrafts((current) => ({ ...current, [selectedUser._id]: text }));
+            }}
           placeholder="Type a message..."
           className="flex-1"
           autoComplete="off"
