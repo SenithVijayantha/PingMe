@@ -1,5 +1,5 @@
 import User from "../models/userModel.js";
-import jwt from "jsonwebtoken";
+import { verifySessionToken } from "../lib/utils.js";
 
 // middleware to protect routes
 export const protectRoute = async (req, res, next) => {
@@ -12,7 +12,7 @@ export const protectRoute = async (req, res, next) => {
         message: "Not token. Login again",
       });
     }
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = verifySessionToken(token);
 
     if (!decoded.userId) {
       return res.status(400).json({

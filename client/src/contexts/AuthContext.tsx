@@ -28,9 +28,9 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : "Something went wrong";
 
-function createSessionSocket(user: User) {
+function createSessionSocket() {
   return io(backendUrl, {
-    query: { userId: user._id },
+    withCredentials: true,
     autoConnect: false,
     transports: ["websocket", "polling"],
     tryAllTransports: true,
@@ -52,7 +52,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         });
         if (data.success && !controller.signal.aborted) {
           setAuthUser(data.user);
-          setSocket(createSessionSocket(data.user));
+          setSocket(createSessionSocket());
         }
       } catch (error) {
         if (!controller.signal.aborted) toast.error(getErrorMessage(error));
@@ -70,7 +70,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const { data } = await api.post(`/api/auth/${state}`, credentials);
       if (data.success) {
         setAuthUser(data.userData);
-        setSocket(createSessionSocket(data.userData));
+        setSocket(createSessionSocket());
         toast.success(data.message);
       } else {
         toast.error(data.message);

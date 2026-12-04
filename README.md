@@ -153,7 +153,9 @@ Run these package scripts from the directory in the first column.
 
 ### Testing
 
-The repository has no configured automated test suite, coverage command, or CI workflow. For a local check, lint and build the client, then open two browser profiles with different accounts. Send a message, verify that it arrives without a refresh, and reload to check the saved conversation. With Cloudinary configured, send a photo and check that it appears in the conversation's media panel.
+After installing both packages' dependencies, run `node --test server/test/socket-session.test.js` from the repository root to check socket authentication and private delivery. The test opens local Socket.IO connections and substitutes in-memory database operations.
+
+For a browser check, lint and build the client, then open two browser profiles with different accounts. Send a message, verify that it arrives without a refresh, and reload to check the saved conversation. With Cloudinary configured, send a photo and check that it appears in the conversation's media panel.
 
 ### Deployment
 
