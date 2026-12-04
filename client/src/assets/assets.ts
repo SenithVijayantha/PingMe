@@ -1,14 +1,14 @@
-import icon from "./icon.svg";
-import user1 from "./user-1.jpeg";
-import user2 from "./user-2.jpeg";
-import user3 from "./user-3.jpg";
-import img1 from "./chocolate.jpg";
-import img2 from "./coffee.jpg";
-import pic1 from "./pic1.png";
-import pic2 from "./pic2.png";
-import pic3 from "./pic3.png";
-import pic4 from "./pic4.png";
-import avatarIcon from "./avatar-icon.svg";
+const icon = "/icon.svg";
+const user1 = "/assets/user-1.jpeg";
+const user2 = "/assets/user-2.jpeg";
+const user3 = "/assets/user-3.jpg";
+const img1 = "/assets/chocolate.jpg";
+const img2 = "/assets/coffee.jpg";
+const pic1 = "/assets/pic1.png";
+const pic2 = "/assets/pic2.png";
+const pic3 = "/assets/pic3.png";
+const pic4 = "/assets/pic4.png";
+const avatarIcon = "/avatar-icon.svg";
 
 import type { Message, User } from "../types";
 

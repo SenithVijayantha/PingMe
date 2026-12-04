@@ -1,23 +1,19 @@
+"use client";
+
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import axios from "axios";
+import axios, { type AxiosInstance } from "axios";
 import toast from "react-hot-toast";
 import { io } from "socket.io-client";
 import type { Socket } from "socket.io-client";
 
-import type {
-  AuthState,
-  ProfileUpdate,
-  User,
-  UserCredentials,
-} from "../src/types";
+import type { AuthState, ProfileUpdate, User, UserCredentials } from "@/types";
 
-const backendUrl = import.meta.env.VITE_BACKEND_URL as string;
-axios.defaults.baseURL = backendUrl;
-axios.defaults.withCredentials = true;
+const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+const api = axios.create({ baseURL: backendUrl, withCredentials: true });
 
 export interface AuthContextValue {
-  axios: typeof axios;
+  axios: AxiosInstance;
   authUser: User | null;
   onlineUsers: string[];
   socket: Socket | null;
@@ -32,39 +28,49 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : "Something went wrong";
 
+function createSessionSocket(user: User) {
+  return io(backendUrl, {
+    query: { userId: user._id },
+    autoConnect: false,
+    transports: ["websocket", "polling"],
+    tryAllTransports: true,
+  });
+}
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
   const [socket, setSocket] = useState<Socket | null>(null);
 
-  // checks if user is authenticated
-  const checkAuth = async () => {
-    try {
-      const { data } = await axios.get("/api/auth/check", {
-        withCredentials: true,
-      });
-      if (data.success) {
-        setAuthUser(data.user);
-        connectSocket(data.user);
-      } else {
-        setAuthUser(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function restoreSession() {
+      try {
+        const { data } = await api.get("/api/auth/check", {
+          signal: controller.signal,
+        });
+        if (data.success && !controller.signal.aborted) {
+          setAuthUser(data.user);
+          setSocket(createSessionSocket(data.user));
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) toast.error(getErrorMessage(error));
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
-    } catch (error) {
-      toast.error(getErrorMessage(error));
-      console.error(error);
-    } finally {
-      setLoading(false);
     }
-  };
+    void restoreSession();
+    return () => controller.abort();
+  }, []);
 
   //   handle user authentication and socket connection
   const login = async (state: AuthState, credentials: UserCredentials) => {
     try {
-      const { data } = await axios.post(`/api/auth/${state}`, credentials);
+      const { data } = await api.post(`/api/auth/${state}`, credentials);
       if (data.success) {
         setAuthUser(data.userData);
-        connectSocket(data.userData);
+        setSocket(createSessionSocket(data.userData));
         toast.success(data.message);
       } else {
         toast.error(data.message);
@@ -76,12 +82,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   //   handle user log out and socket disconnection
   const logout = async () => {
-    const { data } = await axios.post("/api/auth/logout");
+    const { data } = await api.post("/api/auth/logout");
 
     if (data.success) {
       setAuthUser(null);
       setOnlineUsers([]);
-      socket?.disconnect();
+      setSocket(null);
       toast.success(data.message);
     }
   };
@@ -89,7 +95,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   //   handle user profile updates
   const updateProfile = async (body: ProfileUpdate) => {
     try {
-      const { data } = await axios.put("/api/auth/update-profile", body);
+      const { data } = await api.put("/api/auth/update-profile", body);
       if (data.success) {
         setAuthUser(data.user);
         toast.success(data.message);
@@ -99,33 +105,28 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  //   handle socket connection and online users updates
-  const connectSocket = (userData: User) => {
-    if (!userData || socket?.connected) return;
-    const newSocket = io(backendUrl, {
-      query: {
-        userId: userData._id,
-      },
-    });
-    newSocket.connect();
-    setSocket(newSocket);
-    newSocket.on("getOnlineUsers", (userIds: string[]) => {
-      setOnlineUsers(userIds);
-    });
-  };
-
   useEffect(() => {
-    checkAuth();
-  }, []);
-
-  useEffect(() => {
-    if (authUser) {
-      connectSocket(authUser);
-    }
-  }, [authUser]);
+    if (!socket) return;
+    const disconnect = () => {
+      socket.disconnect();
+    };
+    const resume = (event: PageTransitionEvent) => {
+      if (event.persisted) socket.connect();
+    };
+    window.addEventListener("pagehide", disconnect);
+    window.addEventListener("pageshow", resume);
+    socket.on("getOnlineUsers", setOnlineUsers);
+    socket.connect();
+    return () => {
+      window.removeEventListener("pagehide", disconnect);
+      window.removeEventListener("pageshow", resume);
+      socket.off("getOnlineUsers", setOnlineUsers);
+      socket.disconnect();
+    };
+  }, [socket]);
 
   const value: AuthContextValue = {
-    axios,
+    axios: api,
     authUser,
     onlineUsers,
     socket,

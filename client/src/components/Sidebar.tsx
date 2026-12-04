@@ -1,3 +1,4 @@
+import Image from "next/image";
 import {
   memo,
   useCallback,
@@ -13,11 +14,10 @@ import {
   Pencil,
   Search,
 } from "lucide-react";
-import { useNavigate } from "react-router";
+import { useRouter } from "next/navigation";
 
-import icon from "../assets/icon.svg";
-import { useAuth } from "../../context/AuthContext";
-import { useChat } from "../../context/ChatContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { useChat } from "@/contexts/ChatContext";
 import type { User } from "../types";
 import { cn } from "@/lib/utils";
 import { AvatarViewer } from "./AvatarViewer";
@@ -33,10 +33,6 @@ import {
 } from "../components/ui/dropdown-menu";
 import { Input } from "../components/ui/input";
 import { ScrollArea } from "../components/ui/scroll-area";
-
-const preloadProfilePage = () => {
-  void import("../pages/ProfilePage");
-};
 
 type UserRowProps = {
   user: User;
@@ -58,7 +54,7 @@ const UserRow = memo(function UserRow({
     <div
       className={cn(
         "group/user-row relative flex w-full items-center gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent focus-within:bg-accent",
-        isSelected && "bg-accent"
+        isSelected && "bg-accent",
       )}
     >
       {/* Full-row trigger sits behind the avatar so both actions stay separate. */}
@@ -91,13 +87,13 @@ const UserRow = memo(function UserRow({
             "flex items-center gap-1.5 text-xs",
             isOnline
               ? "text-emerald-600 dark:text-emerald-400"
-              : "text-muted-foreground"
+              : "text-muted-foreground",
           )}
         >
           <span
             className={cn(
               "size-1.5 rounded-full",
-              isOnline ? "bg-emerald-500" : "bg-muted-foreground/40"
+              isOnline ? "bg-emerald-500" : "bg-muted-foreground/40",
             )}
           />
           {isOnline ? "Online" : "Offline"}
@@ -125,7 +121,7 @@ const Sidebar = () => {
   const { logout, onlineUsers } = useAuth();
   const [searchInput, setSearchInput] = useState("");
   const deferredSearchInput = useDeferredValue(searchInput);
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const normalizedQuery = deferredSearchInput.trim().toLowerCase();
 
@@ -135,10 +131,10 @@ const Sidebar = () => {
     () =>
       normalizedQuery
         ? users.filter((user) =>
-            user.fullName.toLowerCase().includes(normalizedQuery)
+            user.fullName.toLowerCase().includes(normalizedQuery),
           )
         : users,
-    [users, normalizedQuery]
+    [users, normalizedQuery],
   );
 
   const handleSelectUser = useCallback(
@@ -149,21 +145,25 @@ const Sidebar = () => {
         return { ...prev, [user._id]: 0 };
       });
     },
-    [setSelectedUser, setUnseenMessages]
+    [setSelectedUser, setUnseenMessages],
   );
 
   useEffect(() => {
     void getUsers();
-    // getUsers is intentionally omitted: the chat provider recreates it on
-    // every render, so depending on it would trigger a fetch loop.
-  }, [onlineUsers]);
+  }, [onlineUsers, getUsers]);
 
   return (
     <div className="flex h-full flex-col bg-sidebar">
       {/* Header */}
       <div className="flex h-16 shrink-0 items-center justify-between border-b px-4">
         <div className="flex items-center gap-2">
-          <img src={icon} alt="" className="size-5" />
+          <Image
+            width={20}
+            height={20}
+            src="/icon.svg"
+            alt=""
+            className="size-5"
+          />
           <span className="font-heading text-base font-semibold tracking-widest uppercase">
             PingMe
           </span>
@@ -179,9 +179,9 @@ const Sidebar = () => {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
             <DropdownMenuItem
-              onClick={() => navigate("/profile")}
-              onMouseEnter={preloadProfilePage}
-              onFocus={preloadProfilePage}
+              onClick={() => router.push("/profile")}
+              onMouseEnter={() => router.prefetch("/profile")}
+              onFocus={() => router.prefetch("/profile")}
             >
               <Pencil />
               Edit Profile
