@@ -32,13 +32,28 @@ export interface ChatContextValue {
 export const ChatContext = createContext<ChatContextValue | null>(null);
 
 export const ChatProvider = ({ children }: { children: ReactNode }) => {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [threads, setThreads] = useState<Record<string, Message[]>>({});
   const [users, setUsers] = useState<User[]>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [unseenMessages, setUnseenMessages] = useState<UnseenMessages>({});
   const [isUploading, setIsUploading] = useState(false);
 
   const { socket, axios } = useAuth();
+
+  const messages = selectedUser ? threads[selectedUser._id] ?? [] : [];
+
+  const mergeMessages = useCallback((peer: string, incoming: Message[]) => {
+    setThreads((previous) => {
+      const byId = new Map((previous[peer] ?? []).map((message) => [message._id, message]));
+      for (const message of incoming) {
+        const seen = message.seen || Boolean(byId.get(message._id)?.seen);
+        byId.set(message._id, { ...message, seen });
+      }
+      const ordered = [...byId.values()].sort((a, b) =>
+        a.createdAt.localeCompare(b.createdAt) || a._id.localeCompare(b._id));
+      return { ...previous, [peer]: ordered };
+    });
+  }, []);
 
   //   get all users for sidebar
   const getUsers = useCallback(async () => {
@@ -60,14 +75,14 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
       try {
         const { data } = await axios.get(`/api/messages/${userId}`);
         if (data.success) {
-          setMessages(data.messages);
+          mergeMessages(userId, data.messages);
         }
       } catch (error) {
         console.error(error);
         toast.error("Failed to load messages.");
       }
     },
-    [axios],
+    [axios, mergeMessages],
   );
 
   //   send messages to selected user
@@ -86,7 +101,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
         messageData,
       );
       if (data.success) {
-        setMessages((prevMessages) => [...prevMessages, data.newMessage]);
+        mergeMessages(selectedUser._id, [data.newMessage]);
       } else {
         toast.error("Failed to send the message");
       }
@@ -107,7 +122,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     const onMessage = (newMessage: Message) => {
       if (selectedUser && newMessage.senderId === selectedUser._id) {
         newMessage.seen = true;
-        setMessages((prev) => [...prev, newMessage]);
+        mergeMessages(newMessage.senderId, [newMessage]);
         axios.put(`/api/messages/mark/${newMessage._id}`);
       } else {
         setUnseenMessages((prev) => ({
@@ -120,7 +135,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       socket.off("newMessage", onMessage);
     };
-  }, [socket, selectedUser, axios]);
+  }, [socket, selectedUser, axios, mergeMessages]);
 
   const value: ChatContextValue = {
     messages,
