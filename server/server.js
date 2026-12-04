@@ -76,7 +76,7 @@ io.use(async (socket, next) => {
 });
 
 // store online users
-export const userSocketMap = {}; // {userId: socketId}
+const onlineUsers = new Set();
 
 // Socket.io connection handler
 io.on("connection", (socket) => {
@@ -87,16 +87,17 @@ io.on("connection", (socket) => {
   );
   console.log("User connected", userId);
 
-  userSocketMap[userId] = socket.id;
+  socket.join(`user:${userId}`);
+  onlineUsers.add(userId);
 
   // Emit online users to all connected clients
-  io.emit("getOnlineUsers", Object.keys(userSocketMap));
+  io.emit("getOnlineUsers", [...onlineUsers]);
 
   socket.on("disconnect", () => {
     clearTimeout(expiryTimer);
     console.log("User Disconnected", userId);
-    delete userSocketMap[userId];
-    io.emit("getOnlineUsers", Object.keys(userSocketMap));
+    if (!io.sockets.adapter.rooms.has(`user:${userId}`)) onlineUsers.delete(userId);
+    io.emit("getOnlineUsers", [...onlineUsers]);
   });
 });
 

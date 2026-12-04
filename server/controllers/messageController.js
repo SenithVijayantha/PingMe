@@ -1,7 +1,7 @@
 import cloudinary from "../config/cloudinary.js";
 import Message from "../models/messageModel.js";
 import User from "../models/userModel.js";
-import { io, userSocketMap } from "../server.js";
+import { io } from "../server.js";
 
 // Get all users (exclude logged in User)
 export const getUsersForSidebar = async (req, res) => {
@@ -113,10 +113,7 @@ export const sendMessage = async (req, res) => {
     });
 
     // Emit the new message to the receiver's socket
-    const receiverSocketId = userSocketMap[receiverId];
-    if (receiverSocketId) {
-      io.to(receiverSocketId).emit("newMessage", newMessage);
-    }
+    io.to(`user:${receiverId}`).emit("newMessage", newMessage);
 
     return res.status(201).json({ success: true, newMessage });
   } catch (error) {

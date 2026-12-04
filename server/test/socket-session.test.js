@@ -29,7 +29,7 @@ test(
     );
     t.mock.method(Message, "create", async (message) => message);
 
-    const { default: server, io, userSocketMap } = await import("../server.js");
+    const { default: server, io } = await import("../server.js");
     const { sendMessage } = await import("../controllers/messageController.js");
     const clients = [];
     t.after(async () => {
@@ -69,14 +69,18 @@ test(
       client(generateToken(sender), "websocket", "https://untrusted.invalid"),
       "connect_error",
     );
-    assert.deepEqual(Object.keys(userSocketMap), []);
+    assert.equal(io.sockets.sockets.size, 0);
 
     const senderSocket = client(generateToken(sender));
     await once(senderSocket, "connect");
     const recipientSocket = client(generateToken(recipient), "polling");
     await once(recipientSocket, "connect");
-    assert.equal(userSocketMap[sender], senderSocket.id);
-    assert.equal(userSocketMap[recipient], recipientSocket.id);
+    const secondTab = client(generateToken(recipient));
+    await once(secondTab, "connect");
+    const presence = once(senderSocket, "getOnlineUsers");
+    secondTab.disconnect();
+    const [online] = await presence;
+    assert.ok(online.includes(recipient));
 
     const received = once(recipientSocket, "newMessage");
     const senderEvents = [];
