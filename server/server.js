@@ -102,15 +102,10 @@ io.on("connection", (socket) => {
 });
 
 // connect DB and start server
-try {
-  await connectDB();
-  // Vercel provides the HTTP listener for the exported server; only bind a
-  // port when running locally (`npm run server` / `npm start`).
-  if (process.env.NODE_ENV === "dev") {
-    server.listen(port, () => console.log("Server started on PORT:", port));
-  }
-} catch (error) {
-  console.error(error);
+await connectDB();
+// Managed runtimes serve the exported server; local development binds a port.
+if (process.env.NODE_ENV === "dev") {
+  server.listen(port, () => console.log("Server started on PORT:", port));
 }
 
 // Export server for Vercel
