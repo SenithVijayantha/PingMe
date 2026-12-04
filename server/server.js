@@ -12,6 +12,7 @@ import userRouter from "./routes/userRoutes.js";
 import messageRouter from "./routes/messageRoutes.js";
 
 const app = express();
+if (process.env.TRUSTED_PROXIES) app.set("trust proxy", process.env.TRUSTED_PROXIES.split(",").map((value) => value.trim()));
 const port = process.env.PORT || 5001;
 // const server = http.createServer(app);
 

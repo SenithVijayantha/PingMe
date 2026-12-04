@@ -69,6 +69,7 @@ All variables belong in `server/.env` except `NEXT_PUBLIC_BACKEND_URL`, which be
 | `MONGO_URI` | Yes | MongoDB connection string, supplied by Compose when containerized | Native: `mongodb://localhost:27017/pingme` |
 | `JWT_SECRET` | Yes | Private signing key for session tokens | Generate a unique random value |
 | `NODE_ENV` | Yes for local listening | The API binds its own port when set to the literal value `dev` | `dev` locally and in Compose |
+| `TRUSTED_PROXIES` | Optional behind a reverse proxy | Comma-separated trusted proxy IP addresses or CIDRs used to identify clients for rate limiting | Leave unset for direct connections |
 | `PORT` | Optional | API listener port | Template and Compose: `5000`; server fallback: `5001` |
 | `CLOUDINARY_CLOUD_NAME` | For uploads | Cloudinary account cloud name | `your-cloud-name` |
 | `CLOUDINARY_API_KEY` | For uploads | Server-side Cloudinary API key | `your-api-key` |
@@ -115,6 +116,8 @@ compose.yaml       Local services, ports, health check, and database volume
 ```
 
 ## API reference
+
+Login permits 20 attempts and registration permits 5 per client IP per 15-minute window. Both return HTTP 429 with a `Retry-After` header when exhausted. Configure trusted proxy addresses when terminating connections at a reverse proxy.
 
 The local base URL is `http://localhost:5000/api`. Paths below are relative to that URL. Sign-up and login set the `token` cookie. Send that cookie with subsequent session requests. The browser client enables Axios `withCredentials` for this purpose.
 
