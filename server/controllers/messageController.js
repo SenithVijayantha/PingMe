@@ -118,5 +118,8 @@ export const sendMessage = async (req, res) => {
     }
 
     return res.status(201).json({ success: true, newMessage });
-  } catch (error) {}
+  } catch (error) {
+    console.error("Message delivery failed", error.name);
+    return res.status(500).json({ success: false, message: "Could not send message" });
+  }
 };
