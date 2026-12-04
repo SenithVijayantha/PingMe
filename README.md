@@ -1,4 +1,4 @@
-﻿# PingMe
+# PingMe
 
 PingMe is a one-to-one chat application for the web. Users can find each other by name, see who is online, and exchange text and photos. Conversations are saved in MongoDB so users can pick up where they left off.
 
@@ -128,6 +128,7 @@ The local base URL is `http://localhost:5000/api`. Paths below are relative to t
 | PUT | `/auth/update-profile` | Yes | Update `fullName`, `bio`, and optionally `profilePic` |
 | GET | `/messages/users` | Yes | List other users and unread counts by sender |
 | GET | `/messages/:id` | Yes | Load the conversation with a user and mark incoming messages from that user as seen |
+| PUT | `/messages/mark/:id` | Yes | Mark a received message as seen |
 | POST | `/messages/send/:id` | Yes | Send `text` or an `image` data URL to the recipient |
 
 For example, send this JSON body to `POST /api/messages/send/:id` with a signed-in session and a recipient ID from `GET /api/messages/users`.
@@ -135,8 +136,6 @@ For example, send this JSON body to `POST /api/messages/send/:id` with a signed-
 ```json
 { "text": "Are you free to chat?" }
 ```
-
-**Known read-state limitation.** Opening a conversation updates its incoming messages in MongoDB. For a message arriving while the conversation is open, the client calls `PUT /messages/mark/:id`, while the server declares `GET /messages/mark:id` after the general conversation route. The individual update therefore fails to persist through that call. [Client handler](client/src/contexts/ChatContext.tsx) · [Message routes](server/routes/messageRoutes.js)
 
 ## Development
 

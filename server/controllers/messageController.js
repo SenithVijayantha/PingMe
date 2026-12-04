@@ -78,7 +78,8 @@ export const getMessages = async (req, res) => {
 export const markMessagesAsSeen = async (req, res) => {
   try {
     const { id } = req.params;
-    await Message.findByIdAndUpdate(id, { seen: true });
+    const message = await Message.findOneAndUpdate({ _id: id, receiverId: req.user._id }, { seen: true });
+    if (!message) return res.status(404).json({ success: false, message: "Message not found" });
     return res.status(200).json({ success: true });
   } catch (error) {
     if (process.env.NODE_ENV === "dev") {

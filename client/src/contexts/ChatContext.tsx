@@ -121,9 +121,10 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
 
     const onMessage = (newMessage: Message) => {
       if (selectedUser && newMessage.senderId === selectedUser._id) {
-        newMessage.seen = true;
         mergeMessages(newMessage.senderId, [newMessage]);
-        axios.put(`/api/messages/mark/${newMessage._id}`);
+        void axios.put(`/api/messages/mark/${newMessage._id}`)
+          .then(() => mergeMessages(newMessage.senderId, [{ ...newMessage, seen: true }]))
+          .catch(() => toast.error("Could not mark the message as read"));
       } else {
         setUnseenMessages((prev) => ({
           ...prev,
