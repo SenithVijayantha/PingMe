@@ -57,10 +57,14 @@ export const getMessages = async (req, res) => {
       ],
     });
 
-    await Message.updateMany(
-      { senderId: selectedUserId, receiverId: myID },
-      { seen: true }
-    );
+    const unread = messages.filter((message) => !message.seen && String(message.receiverId) === String(myID));
+    if (unread.length) {
+      await Message.updateMany(
+        { _id: { $in: unread.map((message) => message._id) }, receiverId: myID },
+        { seen: true }
+      );
+      for (const message of unread) message.seen = true;
+    }
 
     return res.status(200).json({ success: true, messages });
   } catch (error) {
