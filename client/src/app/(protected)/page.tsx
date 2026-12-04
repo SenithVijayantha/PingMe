@@ -1,17 +1,19 @@
+"use client";
+
 import { Menu, EllipsisVertical } from "lucide-react";
 
-import { useChat } from "../../context/ChatContext";
+import { useChat } from "@/contexts/ChatContext";
 
-import Sidebar from "../components/Sidebar";
-import ChatContainer from "../components/ChatContainer";
-import RightSidebar from "../components/RightSidebar";
-import { Button } from "../components/ui/button";
+import Sidebar from "@/components/Sidebar";
+import ChatContainer from "@/components/ChatContainer";
+import RightSidebar from "@/components/RightSidebar";
+import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
   SheetTitle,
   SheetTrigger,
-} from "../components/ui/sheet";
+} from "@/components/ui/sheet";
 
 const HomePage = () => {
   const { selectedUser } = useChat();
@@ -29,7 +31,11 @@ const HomePage = () => {
           <Sheet>
             <SheetTrigger
               render={
-                <Button variant="ghost" size="icon-sm" aria-label="Open chats" />
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Open chats"
+                />
               }
             >
               <Menu />

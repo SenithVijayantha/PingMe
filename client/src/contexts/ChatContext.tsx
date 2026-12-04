@@ -1,3 +1,5 @@
+"use client";
+
 import {
   createContext,
   useContext,
@@ -9,14 +11,17 @@ import type { Dispatch, ReactNode, SetStateAction } from "react";
 import toast from "react-hot-toast";
 
 import { useAuth } from "./AuthContext";
-import type { Message, UnseenMessages, User } from "../src/types";
+import type { Message, UnseenMessages, User } from "@/types";
 
 export interface ChatContextValue {
   messages: Message[];
   users: User[];
   selectedUser: User | null;
   getUsers: () => Promise<void>;
-  sendMessage: (messageData: { text?: string; image?: string }) => Promise<void>;
+  sendMessage: (messageData: {
+    text?: string;
+    image?: string;
+  }) => Promise<void>;
   getMessages: (userId: string) => Promise<void>;
   setSelectedUser: Dispatch<SetStateAction<User | null>>;
   unseenMessages: UnseenMessages;
@@ -36,7 +41,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
   const { socket, axios } = useAuth();
 
   //   get all users for sidebar
-  const getUsers = async () => {
+  const getUsers = useCallback(async () => {
     try {
       const { data } = await axios.get("/api/messages/users");
       if (data.success) {
@@ -47,23 +52,29 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
       console.error(error);
       toast.error("Failed to load users.");
     }
-  };
+  }, [axios]);
 
   //   get messages for selected users
-  const getMessages = async (userId: string) => {
-    try {
-      const { data } = await axios.get(`/api/messages/${userId}`);
-      if (data.success) {
-        setMessages(data.messages);
+  const getMessages = useCallback(
+    async (userId: string) => {
+      try {
+        const { data } = await axios.get(`/api/messages/${userId}`);
+        if (data.success) {
+          setMessages(data.messages);
+        }
+      } catch (error) {
+        console.error(error);
+        toast.error("Failed to load messages.");
       }
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to load messages.");
-    }
-  };
+    },
+    [axios],
+  );
 
   //   send messages to selected user
-  const sendMessage = async (messageData: { text?: string; image?: string }) => {
+  const sendMessage = async (messageData: {
+    text?: string;
+    image?: string;
+  }) => {
     if (!selectedUser) return;
 
     if (messageData.image) {
@@ -72,7 +83,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     try {
       const { data } = await axios.post(
         `/api/messages/send/${selectedUser._id}`,
-        messageData
+        messageData,
       );
       if (data.success) {
         setMessages((prevMessages) => [...prevMessages, data.newMessage]);
@@ -90,10 +101,10 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
   // Listens for incoming messages via socket.
   // If the message is from the selected user, mark it as seen and add it to the chat.
   // Otherwise, increment the unseen message count for that sender.
-  const subscribeToMessages = useCallback(() => {
+  useEffect(() => {
     if (!socket) return;
 
-    socket.on("newMessage", (newMessage: Message) => {
+    const onMessage = (newMessage: Message) => {
       if (selectedUser && newMessage.senderId === selectedUser._id) {
         newMessage.seen = true;
         setMessages((prev) => [...prev, newMessage]);
@@ -104,19 +115,12 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
           [newMessage.senderId]: (prev[newMessage.senderId] || 0) + 1,
         }));
       }
-    });
+    };
+    socket.on("newMessage", onMessage);
+    return () => {
+      socket.off("newMessage", onMessage);
+    };
   }, [socket, selectedUser, axios]);
-
-  // Removes the 'newMessage' event listener to stop receiving real-time messages
-  const unsubscribeFromMessages = useCallback(() => {
-    if (socket) socket.off("newMessage");
-  }, [socket]);
-
-  useEffect(() => {
-    if (!socket) return;
-    subscribeToMessages();
-    return () => unsubscribeFromMessages();
-  }, [socket, selectedUser, subscribeToMessages, unsubscribeFromMessages]);
 
   const value: ChatContextValue = {
     messages,

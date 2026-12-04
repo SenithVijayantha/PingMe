@@ -1,3 +1,5 @@
+"use client";
+
 import {
   createContext,
   useCallback,
@@ -31,11 +33,17 @@ const ThemeProviderContext = createContext<ThemeProviderState>(initialState);
 export function ThemeProvider({
   children,
   defaultTheme = "system",
-  storageKey = "vite-ui-theme",
+  storageKey = "pingme-theme",
 }: ThemeProviderProps) {
   const [theme, setThemeState] = useState<Theme>(() => {
     try {
-      return (localStorage.getItem(storageKey) as Theme) || defaultTheme;
+      if (typeof window === "undefined") return defaultTheme;
+      // Fall back to the previous client's key for returning users.
+      return (
+        (localStorage.getItem(storageKey) as Theme) ||
+        (localStorage.getItem("vite-ui-theme") as Theme) ||
+        defaultTheme
+      );
     } catch {
       return defaultTheme;
     }
@@ -47,11 +55,7 @@ export function ThemeProvider({
 
     const applyTheme = () => {
       const resolvedTheme =
-        theme === "system"
-          ? mediaQuery.matches
-            ? "dark"
-            : "light"
-          : theme;
+        theme === "system" ? (mediaQuery.matches ? "dark" : "light") : theme;
 
       root.classList.remove("light", "dark");
       root.classList.add(resolvedTheme);
@@ -74,7 +78,7 @@ export function ThemeProvider({
       }
       setThemeState(nextTheme);
     },
-    [storageKey]
+    [storageKey],
   );
 
   const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme]);

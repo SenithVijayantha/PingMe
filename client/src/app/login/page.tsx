@@ -1,11 +1,13 @@
+"use client";
+
+import Image from "next/image";
 import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { ArrowLeft } from "lucide-react";
 
-import { useAuth } from "../../context/AuthContext";
-import icon from "../assets/icon.svg";
-import type { UserCredentials } from "../types";
-import { Button } from "../components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
+import type { UserCredentials } from "@/types";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardAction,
@@ -13,16 +15,22 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "../components/ui/card";
-import { Input } from "../components/ui/input";
-import { Label } from "../components/ui/label";
-import { Textarea } from "../components/ui/textarea";
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 // Static markup is reused instead of being rebuilt on every keystroke.
 const hero = (
   <div className="space-y-4">
     <div className="flex items-center gap-3">
-      <img src={icon} alt="" className="size-10" />
+      <Image
+        width={40}
+        height={40}
+        src="/icon.svg"
+        alt=""
+        className="size-10"
+      />
       <h1 className="font-heading text-4xl font-semibold tracking-widest uppercase sm:text-5xl">
         PingMe
       </h1>
@@ -36,7 +44,7 @@ const hero = (
 
 const LoginPage = () => {
   const [currentState, setCurrentState] = useState<"Sign Up" | "Login">(
-    "Sign Up"
+    "Sign Up",
   );
   const [userCredentials, setUserCredentials] = useState<UserCredentials>({
     fullName: "",
@@ -49,7 +57,7 @@ const LoginPage = () => {
   const { login } = useAuth();
 
   const handleFieldChange = (
-    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value } = e.target;
     setUserCredentials((prev) => ({ ...prev, [name]: value }));
@@ -65,7 +73,7 @@ const LoginPage = () => {
 
     void login(
       currentState === "Sign Up" ? "signup" : "login",
-      userCredentials
+      userCredentials,
     );
   };
 
@@ -201,7 +209,7 @@ const LoginPage = () => {
                   type="button"
                   onClick={() => {
                     setCurrentState((prev) =>
-                      prev === "Sign Up" ? "Login" : "Sign Up"
+                      prev === "Sign Up" ? "Login" : "Sign Up",
                     );
                     setIsDataSubmitted(false);
                   }}

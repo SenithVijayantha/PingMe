@@ -9,10 +9,9 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 
-import avatarIcon from "../assets/avatar-icon.svg";
 import { formatDate, readFileAsDataUrl, cn } from "@/lib/utils";
-import { useChat } from "../../context/ChatContext";
-import { useAuth } from "../../context/AuthContext";
+import { useChat } from "@/contexts/ChatContext";
+import { useAuth } from "@/contexts/AuthContext";
 import type { Message } from "../types";
 import { AvatarViewer } from "./AvatarViewer";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
@@ -35,15 +34,10 @@ const MessageRow = memo(function MessageRow({
   avatarAlt,
 }: MessageRowProps) {
   return (
-    <div
-      className={cn(
-        "flex items-end gap-2",
-        isMine && "flex-row-reverse"
-      )}
-    >
+    <div className={cn("flex items-end gap-2", isMine && "flex-row-reverse")}>
       <AvatarViewer src={avatarSrc} alt={avatarAlt}>
         <Avatar size="sm">
-          <AvatarImage src={avatarSrc ?? avatarIcon} alt="" />
+          <AvatarImage src={avatarSrc ?? "/avatar-icon.svg"} alt="" />
           <AvatarFallback>
             <CircleUser className="size-3" />
           </AvatarFallback>
@@ -53,7 +47,7 @@ const MessageRow = memo(function MessageRow({
       <div
         className={cn(
           "flex max-w-[75%] flex-col gap-1",
-          isMine ? "items-end" : "items-start"
+          isMine ? "items-end" : "items-start",
         )}
       >
         <div
@@ -61,7 +55,7 @@ const MessageRow = memo(function MessageRow({
             "rounded-lg px-3 py-2 text-sm break-words",
             isMine
               ? "rounded-br-none bg-primary text-primary-foreground"
-              : "rounded-bl-none bg-muted text-foreground"
+              : "rounded-bl-none bg-muted text-foreground",
           )}
         >
           {msg.image ? (
@@ -85,13 +79,8 @@ const MessageRow = memo(function MessageRow({
 });
 
 const ChatContainer = () => {
-  const {
-    messages,
-    selectedUser,
-    sendMessage,
-    getMessages,
-    isUploading,
-  } = useChat();
+  const { messages, selectedUser, sendMessage, getMessages, isUploading } =
+    useChat();
   const { authUser, onlineUsers } = useAuth();
 
   const scrollEnd = useRef<HTMLDivElement>(null);
@@ -136,9 +125,7 @@ const ChatContainer = () => {
     if (selectedUserId) {
       void getMessages(selectedUserId);
     }
-    // getMessages is intentionally omitted: the chat provider recreates it on
-    // every render, so depending on it would refetch in a loop.
-  }, [selectedUserId]);
+  }, [selectedUserId, getMessages]);
 
   useEffect(() => {
     if (scrollEnd.current) {
@@ -172,10 +159,7 @@ const ChatContainer = () => {
     <div className="flex h-full min-h-0 flex-col">
       {/* Header */}
       <header className="flex h-16 shrink-0 items-center gap-3 border-b px-4">
-        <AvatarViewer
-          src={selectedUser.profilePic}
-          alt={selectedUser.fullName}
-        >
+        <AvatarViewer src={selectedUser.profilePic} alt={selectedUser.fullName}>
           <Avatar className="size-9">
             {selectedUser.profilePic ? (
               <AvatarImage
@@ -199,7 +183,7 @@ const ChatContainer = () => {
                 "size-1.5 rounded-full",
                 isSelectedUserOnline
                   ? "bg-emerald-500"
-                  : "bg-muted-foreground/40"
+                  : "bg-muted-foreground/40",
               )}
             />
             {isSelectedUserOnline ? "Online" : "Offline"}
@@ -221,9 +205,7 @@ const ChatContainer = () => {
                 avatarSrc={
                   isMine ? authUser.profilePic : selectedUser.profilePic
                 }
-                avatarAlt={
-                  isMine ? authUser.fullName : selectedUser.fullName
-                }
+                avatarAlt={isMine ? authUser.fullName : selectedUser.fullName}
               />
             );
           })}

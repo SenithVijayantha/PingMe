@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { CircleUser, LogOut } from "lucide-react";
 
-import { useChat } from "../../context/ChatContext";
-import { useAuth } from "../../context/AuthContext";
+import { useChat } from "@/contexts/ChatContext";
+import { useAuth } from "@/contexts/AuthContext";
 import type { Message } from "../types";
 import { AvatarViewer } from "./AvatarViewer";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
@@ -15,10 +15,10 @@ const RightSidebar = () => {
 
   const mediaMessages = useMemo(
     () =>
-      messages.filter(
-        (msg): msg is Message & { image: string } => Boolean(msg.image)
+      messages.filter((msg): msg is Message & { image: string } =>
+        Boolean(msg.image),
       ),
-    [messages]
+    [messages],
   );
 
   if (!selectedUser) return null;
@@ -29,10 +29,7 @@ const RightSidebar = () => {
     <div className="flex h-full flex-col bg-sidebar">
       {/* Profile */}
       <div className="flex shrink-0 flex-col items-center gap-3 border-b p-6">
-        <AvatarViewer
-          src={selectedUser.profilePic}
-          alt={selectedUser.fullName}
-        >
+        <AvatarViewer src={selectedUser.profilePic} alt={selectedUser.fullName}>
           <Avatar size="lg" className="size-20">
             {selectedUser.profilePic ? (
               <AvatarImage

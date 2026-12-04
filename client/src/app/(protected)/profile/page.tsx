@@ -1,30 +1,32 @@
+"use client";
+
 import { useState, useEffect, useRef } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { CircleUser } from "lucide-react";
-import { useNavigate } from "react-router";
+import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { readFileAsDataUrl } from "@/lib/utils";
-import { AvatarViewer } from "../components/AvatarViewer";
-import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
-import { Button } from "../components/ui/button";
+import { AvatarViewer } from "@/components/AvatarViewer";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "../components/ui/card";
-import { Input } from "../components/ui/input";
-import { Label } from "../components/ui/label";
-import { Textarea } from "../components/ui/textarea";
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 const ProfilePage = () => {
   const { authUser, updateProfile } = useAuth();
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const navigate = useNavigate();
+  const router = useRouter();
   const [userData, setUserData] = useState({
     fullName: authUser?.fullName ?? "",
     bio: authUser?.bio ?? "",
@@ -40,11 +42,11 @@ const ProfilePage = () => {
         URL.revokeObjectURL(previewUrlRef.current);
       }
     },
-    []
+    [],
   );
 
   const handleFieldChange = (
-    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value } = e.target;
     setUserData((prev) => ({ ...prev, [name]: value }));
@@ -75,7 +77,7 @@ const ProfilePage = () => {
         const base64Image = await readFileAsDataUrl(selectedImage);
         await updateProfile({ profilePic: base64Image, ...userData });
       }
-      navigate("/");
+      router.push("/");
     } catch {
       toast.error("Failed to read the selected image.");
     }
