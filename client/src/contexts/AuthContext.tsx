@@ -19,7 +19,7 @@ export interface AuthContextValue {
   socket: Socket | null;
   login: (state: AuthState, credentials: UserCredentials) => Promise<void>;
   logout: () => Promise<void>;
-  updateProfile: (body: ProfileUpdate) => Promise<void>;
+  updateProfile: (body: ProfileUpdate) => Promise<boolean>;
   loading: boolean;
 }
 
@@ -99,10 +99,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (data.success) {
         setAuthUser(data.user);
         toast.success(data.message);
+        return true;
       }
     } catch {
       toast.error("We couldn't update your profile. Please try again.");
     }
+    return false;
   };
 
   useEffect(() => {

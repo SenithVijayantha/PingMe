@@ -71,13 +71,10 @@ const ProfilePage = () => {
     e.preventDefault();
 
     try {
-      if (!selectedImage) {
-        await updateProfile(userData);
-      } else {
-        const base64Image = await readFileAsDataUrl(selectedImage);
-        await updateProfile({ profilePic: base64Image, ...userData });
-      }
-      router.push("/");
+      const body = selectedImage
+        ? { ...userData, profilePic: await readFileAsDataUrl(selectedImage) }
+        : userData;
+      if (await updateProfile(body)) router.push("/");
     } catch {
       toast.error("Failed to read the selected image.");
     }
