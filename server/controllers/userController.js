@@ -6,6 +6,10 @@ import cloudinary from "../config/cloudinary.js";
 
 const isProduction = process.env.NODE_ENV === "production";
 
+function publicUser({ _id, email, fullName, bio, profilePic, createdAt, updatedAt }) {
+  return { _id, email, fullName, bio, profilePic, createdAt, updatedAt };
+}
+
 // Sign up
 export const signup = async (req, res) => {
   const { fullName, email, password, bio } = req.body;
@@ -46,7 +50,7 @@ export const signup = async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      userData: newUser,
+      userData: publicUser(newUser),
       message: "Account created successfully",
     });
   } catch (error) {
@@ -91,7 +95,7 @@ export const login = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      userData,
+      userData: publicUser(userData),
       message: "User Logged in successfully",
     });
   } catch (error) {
@@ -121,7 +125,7 @@ export const logout = (req, res) => {
 
 // Checks if user is authenticated
 export const checkAuth = (req, res) => {
-  res.status(200).json({ success: true, user: req.user });
+  res.status(200).json({ success: true, user: publicUser(req.user) });
 };
 
 // Updates user profile
@@ -147,7 +151,7 @@ export const updateProfile = async (req, res) => {
     }
     return res.json({
       success: true,
-      user: updatedUser,
+      user: publicUser(updatedUser),
       message: "Profile updated successfully",
     });
   } catch (error) {
