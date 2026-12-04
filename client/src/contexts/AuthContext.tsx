@@ -67,7 +67,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setSocket(createSessionSocket());
         }
       } catch (error) {
-        if (!controller.signal.aborted) toast.error(getErrorMessage(error));
+        const guest = axios.isAxiosError(error) && error.response?.status === 401;
+        if (!controller.signal.aborted && !guest) toast.error(getErrorMessage(error));
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
