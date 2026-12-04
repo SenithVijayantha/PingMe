@@ -1,18 +1,25 @@
+import type { Handler } from "../lib/http.js";
+import { errorMessage, sessionUser } from "../lib/http.js";
+import type { SessionUser } from "../models/userModel.js";
+import type { MessageDocument } from "../models/messageModel.js";
 import cloudinary from "../config/cloudinary.js";
 import Message from "../models/messageModel.js";
 import User from "../models/userModel.js";
 import { io, userSocketMap } from "../server.js";
 
+type IdParams = { id: string };
+type SendBody = { text?: string; image?: string };
+
 // Get all users (exclude logged in User)
-export const getUsersForSidebar = async (req, res) => {
+export const getUsersForSidebar: Handler<{ users: SessionUser[]; unseenMessages: Record<string, number> }> = async (req, res) => {
   try {
-    const userId = req.user._id;
+    const userId = sessionUser(req)._id;
     const filteredUsers = await User.find({ _id: { $ne: userId } }).select(
       "-password"
     );
 
     // Count unseen messages
-    const unseenMessages = {};
+    const unseenMessages: Record<string, number> = {};
     const promises = filteredUsers.map(async (user) => {
       const messages = await Message.find({
         senderId: user._id, // the other user’s ID (who sent the messages)
@@ -21,7 +28,7 @@ export const getUsersForSidebar = async (req, res) => {
       });
 
       if (messages.length > 0) {
-        unseenMessages[user._id] = messages.length;
+        unseenMessages[user._id.toString()] = messages.length;
       }
     });
 
@@ -39,16 +46,16 @@ export const getUsersForSidebar = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: errorMessage(error),
     });
   }
 };
 
 // Get all messages for selected user
-export const getMessages = async (req, res) => {
+export const getMessages: Handler<{ messages: MessageDocument[] }, unknown, IdParams> = async (req, res) => {
   try {
     const { id: selectedUserId } = req.params;
-    const myID = req.user._id;
+    const myID = sessionUser(req)._id;
 
     const messages = await Message.find({
       $or: [
@@ -69,13 +76,13 @@ export const getMessages = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: errorMessage(error),
     });
   }
 };
 
 // Mark messages as seen
-export const markMessagesAsSeen = async (req, res) => {
+export const markMessagesAsSeen: Handler<object, unknown, IdParams> = async (req, res) => {
   try {
     const { id } = req.params;
     await Message.findByIdAndUpdate(id, { seen: true });
@@ -86,17 +93,17 @@ export const markMessagesAsSeen = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: errorMessage(error),
     });
   }
 };
 
 // Send message to a user
-export const sendMessage = async (req, res) => {
+export const sendMessage: Handler<{ newMessage: MessageDocument }, SendBody, IdParams> = async (req, res) => {
   try {
     const { text, image } = req.body;
     const receiverId = req.params.id;
-    const senderId = req.user._id;
+    const senderId = sessionUser(req)._id;
 
     let imageUrl;
     if (image) {
@@ -118,5 +125,7 @@ export const sendMessage = async (req, res) => {
     }
 
     return res.status(201).json({ success: true, newMessage });
-  } catch (error) {}
+  } catch {
+    // Preserve the existing send failure behavior.
+  }
 };

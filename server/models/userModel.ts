@@ -13,4 +13,7 @@ const userSchema = new mongoose.Schema(
 
 const User = mongoose.model("User", userSchema);
 
+export type UserDocument = InstanceType<typeof User>;
+export type SessionUser = Omit<UserDocument, "password">;
+
 export default User;

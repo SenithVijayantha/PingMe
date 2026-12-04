@@ -1,3 +1,4 @@
+import type { MessageDocument } from "./models/messageModel.js";
 import express from "express";
 import "dotenv/config";
 import cors from "cors";
@@ -40,18 +41,24 @@ app.use("/api/messages", messageRouter);
 const server = http.createServer(app);
 
 // Setup Socket.IO
-export const io = new Server(server, {
+interface ServerEvents {
+  getOnlineUsers: (userIds: string[]) => void;
+  newMessage: (message: MessageDocument) => void;
+}
+
+export const io = new Server<Record<string, never>, ServerEvents>(server, {
   cors: {
     origin: "*",
   },
 });
 
 // store online users
-export const userSocketMap = {}; // {userId: socketId}
+export const userSocketMap: Partial<Record<string, string>> = {}; // {userId: socketId}
 
 // Socket.io connection handler
 io.on("connection", (socket) => {
-  const userId = socket.handshake.query.userId;
+  const queryId = socket.handshake.query.userId;
+  const userId = Array.isArray(queryId) ? queryId.join(",") : queryId;
   console.log("User connected", userId);
 
   if (userId) userSocketMap[userId] = socket.id;
@@ -61,7 +68,7 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", () => {
     console.log("User Disconnected", userId);
-    delete userSocketMap[userId];
+    if (userId) delete userSocketMap[userId];
     io.emit("getOnlineUsers", Object.keys(userSocketMap));
   });
 });

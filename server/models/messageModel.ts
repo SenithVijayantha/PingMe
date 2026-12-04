@@ -21,4 +21,6 @@ const messageSchema = new mongoose.Schema(
 
 const Message = mongoose.model("Message", messageSchema);
 
+export type MessageDocument = InstanceType<typeof Message>;
+
 export default Message;

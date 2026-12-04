@@ -1,10 +1,13 @@
+import type { RequestHandler } from "express";
+import { errorMessage } from "../lib/http.js";
+import { requiredEnv } from "../config/env.js";
 import User from "../models/userModel.js";
 import jwt from "jsonwebtoken";
 
 // middleware to protect routes
-export const protectRoute = async (req, res, next) => {
+export const protectRoute: RequestHandler = async (req, res, next) => {
   try {
-    const token = req.cookies.token;
+    const token: unknown = req.cookies.token;
 
     if (!token) {
       return res.status(400).json({
@@ -12,9 +15,10 @@ export const protectRoute = async (req, res, next) => {
         message: "Not token. Login again",
       });
     }
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (typeof token !== "string") throw new Error("jwt must be a string");
+    const decoded = jwt.verify(token, requiredEnv("JWT_SECRET"));
 
-    if (!decoded.userId) {
+    if (typeof decoded === "string" || typeof decoded.userId !== "string" || !decoded.userId) {
       return res.status(400).json({
         success: false,
         message: "Not Authorized. Login again",
@@ -34,6 +38,6 @@ export const protectRoute = async (req, res, next) => {
     if (process.env.NODE_ENV === "dev") {
       console.error("Error in protectRoute", error);
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: errorMessage(error) });
   }
 };

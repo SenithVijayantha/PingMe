@@ -1,13 +1,21 @@
+import type { Handler } from "../lib/http.js";
+import { errorMessage, sessionUser } from "../lib/http.js";
+import type { SessionUser, UserDocument } from "../models/userModel.js";
 import bcrypt from "bcryptjs";
 
 import { generateToken } from "../lib/utils.js";
 import User from "../models/userModel.js";
 import cloudinary from "../config/cloudinary.js";
 
+type LoginBody = { email: string; password: string };
+type SignupBody = LoginBody & { fullName: string; bio: string };
+type ProfileBody = { profilePic?: string; fullName?: string; bio?: string };
+type AccountResult = { userData: UserDocument; message: string };
+
 const isProduction = process.env.NODE_ENV === "production";
 
 // Sign up
-export const signup = async (req, res) => {
+export const signup: Handler<AccountResult, SignupBody> = async (req, res) => {
   const { fullName, email, password, bio } = req.body;
 
   try {
@@ -55,13 +63,13 @@ export const signup = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: errorMessage(error),
     });
   }
 };
 
 // Login
-export const login = async (req, res) => {
+export const login: Handler<AccountResult, LoginBody> = async (req, res) => {
   try {
     const { email, password } = req.body;
     const userData = await User.findOne({ email });
@@ -100,17 +108,17 @@ export const login = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: errorMessage(error),
     });
   }
 };
 
 // logout
-export const logout = (req, res) => {
+export const logout: Handler<{ message: string }> = (req, res) => {
   res.cookie("token", "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "Strict",
+    sameSite: "strict",
     expires: new Date(0),
   });
 
@@ -120,15 +128,15 @@ export const logout = (req, res) => {
 };
 
 // Checks if user is authenticated
-export const checkAuth = (req, res) => {
-  res.status(200).json({ success: true, user: req.user });
+export const checkAuth: Handler<{ user: SessionUser }> = (req, res) => {
+  res.status(200).json({ success: true, user: sessionUser(req) });
 };
 
 // Updates user profile
-export const updateProfile = async (req, res) => {
+export const updateProfile: Handler<{ user: UserDocument | null; message: string }, ProfileBody> = async (req, res) => {
   try {
     const { profilePic, bio, fullName } = req.body;
-    const userId = req.user._id;
+    const userId = sessionUser(req)._id;
     let updatedUser;
 
     if (!profilePic) {
@@ -156,7 +164,6 @@ export const updateProfile = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      user: updateProfile,
     });
   }
 };

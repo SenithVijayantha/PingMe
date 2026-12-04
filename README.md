@@ -91,7 +91,7 @@ flowchart LR
 | Layer | Technologies |
 | --- | --- |
 | Frontend | Next.js App Router, React, TypeScript, Tailwind CSS, Axios, Socket.IO client |
-| Backend and storage | Node.js, Express, Socket.IO, MongoDB, Mongoose, Cloudinary |
+| Backend and storage | Node.js, TypeScript, Express, Socket.IO, MongoDB, Mongoose, Cloudinary |
 | Authentication | bcryptjs password hashes and seven-day JWTs in HTTP-only cookies |
 | Development and infrastructure | npm lockfiles, ESLint, nodemon, Docker Compose |
 
@@ -104,7 +104,7 @@ client/
   src/contexts/    Browser session, socket connection, and chat state
   public/          Static images and icons
 server/
-  server.js        HTTP server, middleware, router mounts, and socket events
+  server.ts        HTTP server, middleware, router mounts, and socket events
   routes/          Authentication and message routes
   controllers/     Account, conversation, and upload handlers
   middleware/      Session cookie verification
@@ -136,7 +136,7 @@ For example, send this JSON body to `POST /api/messages/send/:id` with a signed-
 { "text": "Are you free to chat?" }
 ```
 
-**Known read-state limitation.** Opening a conversation updates its incoming messages in MongoDB. For a message arriving while the conversation is open, the client calls `PUT /messages/mark/:id`, while the server declares `GET /messages/mark:id` after the general conversation route. The individual update therefore fails to persist through that call. [Client handler](client/src/contexts/ChatContext.tsx) · [Message routes](server/routes/messageRoutes.js)
+**Known read-state limitation.** Opening a conversation updates its incoming messages in MongoDB. For a message arriving while the conversation is open, the client calls `PUT /messages/mark/:id`, while the server declares `GET /messages/mark:id` after the general conversation route. The individual update therefore fails to persist through that call. [Client handler](client/src/contexts/ChatContext.tsx) · [Message routes](server/routes/messageRoutes.ts)
 
 ## Development
 
@@ -149,7 +149,10 @@ Run these package scripts from the directory in the first column.
 | `client/` | `npm run build` | Build the production client |
 | `client/` | `npm start` | Serve the built client on port 5173 |
 | `server/` | `npm run server` | Run the API with nodemon and restart on edits |
-| `server/` | `npm start` | Run the API entry point once with Node.js |
+| `server/` | `npm run typecheck` | Check all backend TypeScript without emitting files |
+| `server/` | `npm run lint` | Lint backend code with ESLint |
+| `server/` | `npm run build` | Compile the server to `dist/` |
+| `server/` | `npm start` | Run the compiled `dist/server.js` with Node.js |
 
 ### Testing
 
@@ -159,7 +162,7 @@ The repository has no configured automated test suite, coverage command, or CI w
 
 Set `NEXT_PUBLIC_BACKEND_URL` to the public API origin **before** building the client. Run `npm run build` followed by `npm start` from `client/`.
 
-The API exports its HTTP server for a hosting runtime to serve. Setting `NODE_ENV=production` enables secure cross-site session cookies and leaves the HTTP listener to that runtime. The deployment needs HTTPS, a frontend origin in the Express CORS allowlist, and support for the Socket.IO connection. The repository supplies a local development stack. Production hosting and release steps are unspecified. [Server entry point](server/server.js) · [Compose configuration](compose.yaml)
+Build the API with `npm --prefix server run build`. TypeScript uses strict checking, an ES2022 target, and NodeNext module resolution to preserve native ES modules and top-level await. Relative source imports use `.js` extensions so Node can resolve the compiled modules. Deploy `dist/`, the server package manifest and its lockfile, then install runtime dependencies with `npm ci --omit=dev`. The API exports its HTTP server for a hosting runtime to serve. Setting `NODE_ENV=production` enables secure cross-site session cookies and leaves the HTTP listener to that runtime. The deployment needs HTTPS, a frontend origin in the Express CORS allowlist, and support for the Socket.IO connection. The repository supplies a local development stack. Production hosting and release steps are unspecified. [Server entry point](server/server.ts) · [Compose configuration](compose.yaml)
 
 ## Contributing
 
