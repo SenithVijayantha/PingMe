@@ -6,6 +6,7 @@ import {
   useEffect,
   useState,
   useCallback,
+  useRef,
 } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import toast from "react-hot-toast";
@@ -22,7 +23,8 @@ export interface ChatContextValue {
     text?: string;
     image?: string;
   }) => Promise<boolean>;
-  getMessages: (userId: string) => Promise<void>;
+  before: string | null;
+  getMessages: (userId: string, before?: string) => Promise<void>;
   setSelectedUser: Dispatch<SetStateAction<User | null>>;
   unseenMessages: UnseenMessages;
   setUnseenMessages: Dispatch<SetStateAction<UnseenMessages>>;
@@ -32,6 +34,8 @@ export interface ChatContextValue {
 export const ChatContext = createContext<ChatContextValue | null>(null);
 
 export const ChatProvider = ({ children }: { children: ReactNode }) => {
+  const [cursors, setCursors] = useState<Record<string, string | null>>({});
+  const latestLoaded = useRef(new Map<string, string>());
   const [threads, setThreads] = useState<Record<string, Message[]>>({});
   const [users, setUsers] = useState<User[]>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -71,12 +75,27 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
 
   //   get messages for selected users
   const getMessages = useCallback(
-    async (userId: string) => {
+    async (userId: string, before?: string) => {
+      const previousLatest = latestLoaded.current.get(userId);
+      let cursor = before;
+      let newest: string | undefined;
       try {
-        const { data } = await axios.get(`/api/messages/${userId}`);
-        if (data.success) {
-          mergeMessages(userId, data.messages);
-        }
+        do {
+          const { data } = await axios.get(`/api/messages/${userId}`, { params: { before: cursor } });
+          const page: Message[] = data.messages;
+          if (!newest) newest = page[page.length - 1]?._id;
+          mergeMessages(userId, page);
+          setUnseenMessages((counts) => ({ ...counts, [userId]: data.remainingUnread }));
+          cursor = data.nextCursor ?? undefined;
+          // On reconnect, bridge missed pages until reaching the last loaded message.
+          if (before || !previousLatest || page.some((message) => message._id === previousLatest)) break;
+        } while (cursor);
+        if (!before && newest) latestLoaded.current.set(userId, newest);
+        const next = cursor ?? null;
+        setCursors((current) => {
+          if (before ? current[userId] !== before : userId in current) return current;
+          return { ...current, [userId]: next };
+        });
       } catch (error) {
         console.error(error);
         toast.error("Failed to load messages.");
@@ -158,6 +177,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     getUsers,
     sendMessage,
     getMessages,
+    before: selectedUser ? cursors[selectedUser._id] ?? null : null,
     setSelectedUser,
     unseenMessages,
     setUnseenMessages,

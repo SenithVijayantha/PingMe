@@ -127,7 +127,7 @@ The local base URL is `http://localhost:5000/api`. Paths below are relative to t
 | GET | `/auth/check` | Yes | Return the signed-in user |
 | PUT | `/auth/update-profile` | Yes | Update `fullName`, `bio`, and optionally `profilePic` |
 | GET | `/messages/users` | Yes | List other users and unread counts by sender |
-| GET | `/messages/:id` | Yes | Load the conversation with a user and mark incoming messages from that user as seen |
+| GET | `/messages/:id` | Yes | Load up to 50 messages and mark incoming messages on that page as seen. Pass the returned `nextCursor` as `before` for older messages |
 | PUT | `/messages/mark/:id` | Yes | Mark a received message as seen |
 | POST | `/messages/send/:id` | Yes | Send `text` or an `image` data URL to the recipient |
 

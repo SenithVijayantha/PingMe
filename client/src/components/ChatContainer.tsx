@@ -79,7 +79,7 @@ const MessageRow = memo(function MessageRow({
 });
 
 const ChatContainer = () => {
-  const { messages, selectedUser, sendMessage, getMessages, isUploading } =
+  const { messages, selectedUser, sendMessage, getMessages, before, isUploading } =
     useChat();
   const { authUser, onlineUsers } = useAuth();
 
@@ -134,11 +134,12 @@ const ChatContainer = () => {
     }
   }, [selectedUserId, getMessages]);
 
+  const lastMessageId = messages[messages.length - 1]?._id;
   useEffect(() => {
     if (scrollEnd.current) {
       scrollEnd.current.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages]);
+  }, [lastMessageId]);
 
   if (!authUser) return null;
 
@@ -201,6 +202,11 @@ const ChatContainer = () => {
       {/* Messages */}
       <ScrollArea className="min-h-0 flex-1 overflow-hidden">
         <div className="flex flex-col gap-4 p-4">
+          {before && (
+            <Button type="button" variant="ghost" onClick={() => void getMessages(selectedUser._id, before)}>
+              Load older messages
+            </Button>
+          )}
           {messages.map((msg) => {
             const isMine = msg.senderId === authUser._id;
 

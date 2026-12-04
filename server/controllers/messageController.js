@@ -31,18 +31,36 @@ export const getUsersForSidebar = async (req, res) => {
   }
 };
 
-// Get all messages for selected user
+const historyPageSize = 50;
+
+// Load one conversation page, newest first in the database.
 export const getMessages = async (req, res) => {
   try {
     const { id: selectedUserId } = req.params;
     const myID = req.user._id;
 
-    const messages = await Message.find({
+    const filter = {
       $or: [
         { senderId: myID, receiverId: selectedUserId },
         { senderId: selectedUserId, receiverId: myID },
       ],
-    });
+    };
+    const before = req.query.before;
+    if (before !== undefined) {
+      const cursor = typeof before === "string" && /^(\d{1,15})-([a-f\d]{24})$/i.exec(before);
+      if (!cursor) return res.status(400).json({ success: false, message: "Invalid history cursor" });
+      const time = new Date(Number(cursor[1]));
+      filter.$and = [{ $or: [
+        { createdAt: { $lt: time } },
+        { createdAt: time, _id: { $lt: cursor[2] } },
+      ] }];
+    }
+    const messages = await Message.find(filter).sort({ createdAt: -1, _id: -1 }).limit(historyPageSize + 1);
+    const hasMore = messages.length > historyPageSize;
+    if (hasMore) messages.pop();
+    messages.reverse();
+    const oldest = messages[0];
+    const nextCursor = hasMore ? `${oldest.createdAt.getTime()}-${oldest._id}` : null;
 
     const unread = messages.filter((message) => !message.seen && String(message.receiverId) === String(myID));
     if (unread.length) {
@@ -53,7 +71,8 @@ export const getMessages = async (req, res) => {
       for (const message of unread) message.seen = true;
     }
 
-    return res.status(200).json({ success: true, messages });
+    const remainingUnread = await Message.countDocuments({ senderId: selectedUserId, receiverId: myID, seen: false });
+    return res.status(200).json({ success: true, messages, nextCursor, remainingUnread });
   } catch (error) {
     if (process.env.NODE_ENV === "dev") {
       console.error("Error in getMessages:", error);

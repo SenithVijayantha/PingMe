@@ -116,7 +116,6 @@ const Sidebar = () => {
     selectedUser,
     setSelectedUser,
     unseenMessages,
-    setUnseenMessages,
   } = useChat();
   const { logout, onlineUsers } = useAuth();
   const [searchInput, setSearchInput] = useState("");
@@ -140,12 +139,8 @@ const Sidebar = () => {
   const handleSelectUser = useCallback(
     (user: User) => {
       setSelectedUser(user);
-      setUnseenMessages((prev) => {
-        if (!prev[user._id]) return prev;
-        return { ...prev, [user._id]: 0 };
-      });
     },
-    [setSelectedUser, setUnseenMessages],
+    [setSelectedUser],
   );
 
   useEffect(() => {
