@@ -6,6 +6,7 @@ import {
   useEffect,
   useState,
   useCallback,
+  useRef,
 } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import toast from "react-hot-toast";
@@ -21,8 +22,9 @@ export interface ChatContextValue {
   sendMessage: (messageData: {
     text?: string;
     image?: string;
-  }) => Promise<void>;
-  getMessages: (userId: string) => Promise<void>;
+  }) => Promise<boolean>;
+  before: string | null;
+  getMessages: (userId: string, before?: string) => Promise<void>;
   setSelectedUser: Dispatch<SetStateAction<User | null>>;
   unseenMessages: UnseenMessages;
   setUnseenMessages: Dispatch<SetStateAction<UnseenMessages>>;
@@ -32,13 +34,30 @@ export interface ChatContextValue {
 export const ChatContext = createContext<ChatContextValue | null>(null);
 
 export const ChatProvider = ({ children }: { children: ReactNode }) => {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [cursors, setCursors] = useState<Record<string, string | null>>({});
+  const latestLoaded = useRef(new Map<string, string>());
+  const [threads, setThreads] = useState<Record<string, Message[]>>({});
   const [users, setUsers] = useState<User[]>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [unseenMessages, setUnseenMessages] = useState<UnseenMessages>({});
   const [isUploading, setIsUploading] = useState(false);
 
   const { socket, axios } = useAuth();
+
+  const messages = selectedUser ? threads[selectedUser._id] ?? [] : [];
+
+  const mergeMessages = useCallback((peer: string, incoming: Message[]) => {
+    setThreads((previous) => {
+      const byId = new Map((previous[peer] ?? []).map((message) => [message._id, message]));
+      for (const message of incoming) {
+        const seen = message.seen || Boolean(byId.get(message._id)?.seen);
+        byId.set(message._id, { ...message, seen });
+      }
+      const ordered = [...byId.values()].sort((a, b) =>
+        a.createdAt.localeCompare(b.createdAt) || a._id.localeCompare(b._id));
+      return { ...previous, [peer]: ordered };
+    });
+  }, []);
 
   //   get all users for sidebar
   const getUsers = useCallback(async () => {
@@ -56,26 +75,52 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
 
   //   get messages for selected users
   const getMessages = useCallback(
-    async (userId: string) => {
+    async (userId: string, before?: string) => {
+      const previousLatest = latestLoaded.current.get(userId);
+      let cursor = before;
+      let newest: string | undefined;
       try {
-        const { data } = await axios.get(`/api/messages/${userId}`);
-        if (data.success) {
-          setMessages(data.messages);
-        }
+        do {
+          const { data } = await axios.get(`/api/messages/${userId}`, { params: { before: cursor } });
+          const page: Message[] = data.messages;
+          if (!newest) newest = page[page.length - 1]?._id;
+          mergeMessages(userId, page);
+          setUnseenMessages((counts) => ({ ...counts, [userId]: data.remainingUnread }));
+          cursor = data.nextCursor ?? undefined;
+          // On reconnect, bridge missed pages until reaching the last loaded message.
+          if (before || !previousLatest || page.some((message) => message._id === previousLatest)) break;
+        } while (cursor);
+        if (!before && newest) latestLoaded.current.set(userId, newest);
+        const next = cursor ?? null;
+        setCursors((current) => {
+          if (before ? current[userId] !== before : userId in current) return current;
+          return { ...current, [userId]: next };
+        });
       } catch (error) {
         console.error(error);
         toast.error("Failed to load messages.");
       }
     },
-    [axios],
+    [axios, mergeMessages],
   );
+
+  useEffect(() => {
+    if (!socket) return;
+    const refresh = async () => {
+      if (selectedUser) await getMessages(selectedUser._id);
+      await getUsers();
+    };
+    const onConnect = () => { void refresh(); };
+    socket.on("connect", onConnect);
+    return () => { socket.off("connect", onConnect); };
+  }, [socket, selectedUser, getMessages, getUsers]);
 
   //   send messages to selected user
   const sendMessage = async (messageData: {
     text?: string;
     image?: string;
   }) => {
-    if (!selectedUser) return;
+    if (!selectedUser) return false;
 
     if (messageData.image) {
       setIsUploading(true);
@@ -86,7 +131,8 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
         messageData,
       );
       if (data.success) {
-        setMessages((prevMessages) => [...prevMessages, data.newMessage]);
+        mergeMessages(selectedUser._id, [data.newMessage]);
+        return true;
       } else {
         toast.error("Failed to send the message");
       }
@@ -94,8 +140,9 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
       console.error(error);
       toast.error("Failed to send the message");
     } finally {
-      setIsUploading(false);
+      if (messageData.image) setIsUploading(false);
     }
+    return false;
   };
 
   // Listens for incoming messages via socket.
@@ -106,9 +153,10 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
 
     const onMessage = (newMessage: Message) => {
       if (selectedUser && newMessage.senderId === selectedUser._id) {
-        newMessage.seen = true;
-        setMessages((prev) => [...prev, newMessage]);
-        axios.put(`/api/messages/mark/${newMessage._id}`);
+        mergeMessages(newMessage.senderId, [newMessage]);
+        void axios.put(`/api/messages/mark/${newMessage._id}`)
+          .then(() => mergeMessages(newMessage.senderId, [{ ...newMessage, seen: true }]))
+          .catch(() => toast.error("Could not mark the message as read"));
       } else {
         setUnseenMessages((prev) => ({
           ...prev,
@@ -120,7 +168,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       socket.off("newMessage", onMessage);
     };
-  }, [socket, selectedUser, axios]);
+  }, [socket, selectedUser, axios, mergeMessages]);
 
   const value: ChatContextValue = {
     messages,
@@ -129,6 +177,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
     getUsers,
     sendMessage,
     getMessages,
+    before: selectedUser ? cursors[selectedUser._id] ?? null : null,
     setSelectedUser,
     unseenMessages,
     setUnseenMessages,

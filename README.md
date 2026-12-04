@@ -1,4 +1,4 @@
-﻿# PingMe
+# PingMe
 
 PingMe is a one-to-one chat application for the web. Users can find each other by name, see who is online, and exchange text and photos. Conversations are saved in MongoDB so users can pick up where they left off.
 
@@ -69,6 +69,7 @@ All variables belong in `server/.env` except `NEXT_PUBLIC_BACKEND_URL`, which be
 | `MONGO_URI` | Yes | MongoDB connection string, supplied by Compose when containerized | Native: `mongodb://localhost:27017/pingme` |
 | `JWT_SECRET` | Yes | Private signing key for session tokens | Generate a unique random value |
 | `NODE_ENV` | Yes for local listening | The API binds its own port when set to the literal value `dev` | `dev` locally and in Compose |
+| `TRUSTED_PROXIES` | Optional behind a reverse proxy | Comma-separated trusted proxy IP addresses or CIDRs used to identify clients for rate limiting | Leave unset for direct connections |
 | `PORT` | Optional | API listener port | Template and Compose: `5000`; server fallback: `5001` |
 | `CLOUDINARY_CLOUD_NAME` | For uploads | Cloudinary account cloud name | `your-cloud-name` |
 | `CLOUDINARY_API_KEY` | For uploads | Server-side Cloudinary API key | `your-api-key` |
@@ -116,6 +117,8 @@ compose.yaml       Local services, ports, health check, and database volume
 
 ## API reference
 
+Login permits 20 attempts and registration permits 5 per client IP per 15-minute window. Both return HTTP 429 with a `Retry-After` header when exhausted. Configure trusted proxy addresses when terminating connections at a reverse proxy.
+
 The local base URL is `http://localhost:5000/api`. Paths below are relative to that URL. Sign-up and login set the `token` cookie. Send that cookie with subsequent session requests. The browser client enables Axios `withCredentials` for this purpose.
 
 | Method | Path | Session required | Action |
@@ -127,16 +130,15 @@ The local base URL is `http://localhost:5000/api`. Paths below are relative to t
 | GET | `/auth/check` | Yes | Return the signed-in user |
 | PUT | `/auth/update-profile` | Yes | Update `fullName`, `bio`, and optionally `profilePic` |
 | GET | `/messages/users` | Yes | List other users and unread counts by sender |
-| GET | `/messages/:id` | Yes | Load the conversation with a user and mark incoming messages from that user as seen |
-| POST | `/messages/send/:id` | Yes | Send `text` or an `image` data URL to the recipient |
+| GET | `/messages/:id` | Yes | Load up to 50 messages and mark incoming messages on that page as seen. Pass the returned `nextCursor` as `before` for older messages |
+| PUT | `/messages/mark/:id` | Yes | Mark a received message as seen |
+| POST | `/messages/send/:id` | Yes | Send `text` or an `image` data URL to the recipient. Chat and profile images support up to 3 MiB |
 
 For example, send this JSON body to `POST /api/messages/send/:id` with a signed-in session and a recipient ID from `GET /api/messages/users`.
 
 ```json
 { "text": "Are you free to chat?" }
 ```
-
-**Known read-state limitation.** Opening a conversation updates its incoming messages in MongoDB. For a message arriving while the conversation is open, the client calls `PUT /messages/mark/:id`, while the server declares `GET /messages/mark:id` after the general conversation route. The individual update therefore fails to persist through that call. [Client handler](client/src/contexts/ChatContext.tsx) · [Message routes](server/routes/messageRoutes.js)
 
 ## Development
 
@@ -153,7 +155,9 @@ Run these package scripts from the directory in the first column.
 
 ### Testing
 
-The repository has no configured automated test suite, coverage command, or CI workflow. For a local check, lint and build the client, then open two browser profiles with different accounts. Send a message, verify that it arrives without a refresh, and reload to check the saved conversation. With Cloudinary configured, send a photo and check that it appears in the conversation's media panel.
+After installing both packages' dependencies, run `node --test server/test/socket-session.test.js` from the repository root to check socket authentication and private delivery. The test opens local Socket.IO connections and substitutes in-memory database operations.
+
+For a browser check, lint and build the client, then open two browser profiles with different accounts. Send a message, verify that it arrives without a refresh, and reload to check the saved conversation. With Cloudinary configured, send a photo and check that it appears in the conversation's media panel.
 
 ### Deployment
 

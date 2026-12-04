@@ -19,7 +19,7 @@ export interface AuthContextValue {
   socket: Socket | null;
   login: (state: AuthState, credentials: UserCredentials) => Promise<void>;
   logout: () => Promise<void>;
-  updateProfile: (body: ProfileUpdate) => Promise<void>;
+  updateProfile: (body: ProfileUpdate) => Promise<boolean>;
   loading: boolean;
 }
 
@@ -28,9 +28,9 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : "Something went wrong";
 
-function createSessionSocket(user: User) {
+function createSessionSocket() {
   return io(backendUrl, {
-    query: { userId: user._id },
+    withCredentials: true,
     autoConnect: false,
     transports: ["websocket", "polling"],
     tryAllTransports: true,
@@ -44,6 +44,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
+    const interceptor = api.interceptors.response.use(undefined, (error) => {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        setAuthUser(null);
+        setOnlineUsers([]);
+        setSocket(null);
+      }
+      return Promise.reject(error);
+    });
+    return () => api.interceptors.response.eject(interceptor);
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     async function restoreSession() {
       try {
@@ -52,10 +64,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         });
         if (data.success && !controller.signal.aborted) {
           setAuthUser(data.user);
-          setSocket(createSessionSocket(data.user));
+          setSocket(createSessionSocket());
         }
       } catch (error) {
-        if (!controller.signal.aborted) toast.error(getErrorMessage(error));
+        const guest = axios.isAxiosError(error) && error.response?.status === 401;
+        if (!controller.signal.aborted && !guest) toast.error(getErrorMessage(error));
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -70,7 +83,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const { data } = await api.post(`/api/auth/${state}`, credentials);
       if (data.success) {
         setAuthUser(data.userData);
-        setSocket(createSessionSocket(data.userData));
+        setSocket(createSessionSocket());
         toast.success(data.message);
       } else {
         toast.error(data.message);
@@ -99,10 +112,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (data.success) {
         setAuthUser(data.user);
         toast.success(data.message);
+        return true;
       }
     } catch {
       toast.error("We couldn't update your profile. Please try again.");
     }
+    return false;
   };
 
   useEffect(() => {
@@ -115,11 +130,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
     window.addEventListener("pagehide", disconnect);
     window.addEventListener("pageshow", resume);
+    const expire = () => {
+      setAuthUser(null);
+      setOnlineUsers([]);
+      setSocket(null);
+    };
+    const onConnectionError = (error: Error) => {
+      if (error.message === "Unauthorized") expire();
+    };
+    socket.on("sessionExpired", expire);
+    socket.on("connect_error", onConnectionError);
     socket.on("getOnlineUsers", setOnlineUsers);
     socket.connect();
     return () => {
       window.removeEventListener("pagehide", disconnect);
       window.removeEventListener("pageshow", resume);
+      socket.off("connect_error", onConnectionError);
+      socket.off("sessionExpired", expire);
       socket.off("getOnlineUsers", setOnlineUsers);
       socket.disconnect();
     };

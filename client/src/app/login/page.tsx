@@ -147,6 +147,7 @@ const LoginPage = () => {
                     <Input
                       id="password"
                       type="password"
+                      minLength={currentState === "Sign Up" ? 6 : undefined}
                       name="password"
                       value={userCredentials.password}
                       onChange={handleFieldChange}

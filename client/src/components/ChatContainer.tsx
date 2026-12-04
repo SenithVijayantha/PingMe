@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 
-import { formatDate, readFileAsDataUrl, cn } from "@/lib/utils";
+import { formatDate, MAX_IMAGE_BYTES, readFileAsDataUrl, cn } from "@/lib/utils";
 import { useChat } from "@/contexts/ChatContext";
 import { useAuth } from "@/contexts/AuthContext";
 import type { Message } from "../types";
@@ -79,24 +79,31 @@ const MessageRow = memo(function MessageRow({
 });
 
 const ChatContainer = () => {
-  const { messages, selectedUser, sendMessage, getMessages, isUploading } =
+  const { messages, selectedUser, sendMessage, getMessages, before, isUploading } =
     useChat();
   const { authUser, onlineUsers } = useAuth();
 
   const scrollEnd = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [messageTextInput, setMessageTextInput] = useState("");
-
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const pendingText = useRef(new Set<string>());
   const selectedUserId = selectedUser?._id;
+  const messageTextInput = selectedUserId ? drafts[selectedUserId] ?? "" : "";
 
   const handleSendMessage = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    if (messageTextInput.trim() === "") return;
-
-    await sendMessage({ text: messageTextInput.trim() });
-    setMessageTextInput("");
+    if (!selectedUserId || !messageTextInput.trim() || pendingText.current.has(selectedUserId)) return;
+    pendingText.current.add(selectedUserId);
+    try {
+      if (await sendMessage({ text: messageTextInput.trim() })) {
+        setDrafts((current) => current[selectedUserId] === messageTextInput
+          ? { ...current, [selectedUserId]: "" } : current);
+      }
+    } finally {
+      pendingText.current.delete(selectedUserId);
+    }
   };
 
   const handleSendImage = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -105,6 +112,11 @@ const ChatContainer = () => {
 
     if (!file) return;
 
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast.error("Choose an image of 3 MiB or smaller");
+      input.value = "";
+      return;
+    }
     if (!file.type.startsWith("image/")) {
       toast.error("Select an image file");
       input.value = "";
@@ -127,11 +139,12 @@ const ChatContainer = () => {
     }
   }, [selectedUserId, getMessages]);
 
+  const lastMessageId = messages[messages.length - 1]?._id;
   useEffect(() => {
     if (scrollEnd.current) {
       scrollEnd.current.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages]);
+  }, [lastMessageId]);
 
   if (!authUser) return null;
 
@@ -194,6 +207,11 @@ const ChatContainer = () => {
       {/* Messages */}
       <ScrollArea className="min-h-0 flex-1 overflow-hidden">
         <div className="flex flex-col gap-4 p-4">
+          {before && (
+            <Button type="button" variant="ghost" onClick={() => void getMessages(selectedUser._id, before)}>
+              Load older messages
+            </Button>
+          )}
           {messages.map((msg) => {
             const isMine = msg.senderId === authUser._id;
 
@@ -221,7 +239,10 @@ const ChatContainer = () => {
         <Input
           type="text"
           value={messageTextInput}
-          onChange={(e) => setMessageTextInput(e.target.value)}
+          onChange={(e) => {
+              const text = e.target.value;
+              setDrafts((current) => ({ ...current, [selectedUser._id]: text }));
+            }}
           placeholder="Type a message..."
           className="flex-1"
           autoComplete="off"

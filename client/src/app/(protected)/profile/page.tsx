@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 
 import { useAuth } from "@/contexts/AuthContext";
-import { readFileAsDataUrl } from "@/lib/utils";
+import { MAX_IMAGE_BYTES, readFileAsDataUrl } from "@/lib/utils";
 import { AvatarViewer } from "@/components/AvatarViewer";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,11 @@ const ProfilePage = () => {
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast.error("Choose an image of 3 MiB or smaller");
+      e.target.value = "";
+      return;
+    }
 
     if (previewUrlRef.current) {
       URL.revokeObjectURL(previewUrlRef.current);
@@ -71,13 +76,10 @@ const ProfilePage = () => {
     e.preventDefault();
 
     try {
-      if (!selectedImage) {
-        await updateProfile(userData);
-      } else {
-        const base64Image = await readFileAsDataUrl(selectedImage);
-        await updateProfile({ profilePic: base64Image, ...userData });
-      }
-      router.push("/");
+      const body = selectedImage
+        ? { ...userData, profilePic: await readFileAsDataUrl(selectedImage) }
+        : userData;
+      if (await updateProfile(body)) router.push("/");
     } catch {
       toast.error("Failed to read the selected image.");
     }
