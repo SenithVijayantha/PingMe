@@ -123,6 +123,7 @@ io.on("connection", (socket) => {
 });
 
 // connect DB and start server
+if (!process.env.JWT_SECRET?.trim()) throw new Error("JWT_SECRET is required");
 await connectDB();
 // Managed runtimes serve the exported server; local development binds a port.
 if (process.env.NODE_ENV === "dev") {
