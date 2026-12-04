@@ -44,6 +44,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
+    const interceptor = api.interceptors.response.use(undefined, (error) => {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        setAuthUser(null);
+        setOnlineUsers([]);
+        setSocket(null);
+      }
+      return Promise.reject(error);
+    });
+    return () => api.interceptors.response.eject(interceptor);
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     async function restoreSession() {
       try {
@@ -117,11 +129,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
     window.addEventListener("pagehide", disconnect);
     window.addEventListener("pageshow", resume);
+    const expire = () => {
+      setAuthUser(null);
+      setOnlineUsers([]);
+      setSocket(null);
+    };
+    const onConnectionError = (error: Error) => {
+      if (error.message === "Unauthorized") expire();
+    };
+    socket.on("sessionExpired", expire);
+    socket.on("connect_error", onConnectionError);
     socket.on("getOnlineUsers", setOnlineUsers);
     socket.connect();
     return () => {
       window.removeEventListener("pagehide", disconnect);
       window.removeEventListener("pageshow", resume);
+      socket.off("connect_error", onConnectionError);
+      socket.off("sessionExpired", expire);
       socket.off("getOnlineUsers", setOnlineUsers);
       socket.disconnect();
     };

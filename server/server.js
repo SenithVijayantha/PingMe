@@ -82,7 +82,10 @@ const onlineUsers = new Set();
 io.on("connection", (socket) => {
   const { userId, expiresAt } = socket.data;
   const expiryTimer = setTimeout(
-    () => socket.disconnect(true),
+    () => {
+      socket.emit("sessionExpired");
+      socket.disconnect(true);
+    },
     expiresAt - Date.now(),
   );
   console.log("User connected", userId);

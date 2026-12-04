@@ -1,39 +1,21 @@
 import User from "../models/userModel.js";
 import { verifySessionToken } from "../lib/utils.js";
 
-// middleware to protect routes
 export const protectRoute = async (req, res, next) => {
+  const unauthorized = () => res.status(401).json({ success: false, message: "Please sign in again" });
+  let userId;
   try {
-    const token = req.cookies.token;
-
-    if (!token) {
-      return res.status(400).json({
-        success: false,
-        message: "Not token. Login again",
-      });
-    }
-    const decoded = verifySessionToken(token);
-
-    if (!decoded.userId) {
-      return res.status(400).json({
-        success: false,
-        message: "Not Authorized. Login again",
-      });
-    }
-    const user = await User.findById(decoded.userId).select("-password");
-
-    if (!user) {
-      return res
-        .status(404)
-        .json({ success: false, message: "User not found" });
-    }
-
+    userId = verifySessionToken(req.cookies.token).userId;
+  } catch {
+    return unauthorized();
+  }
+  if (typeof userId !== "string") return unauthorized();
+  try {
+    const user = await User.findById(userId).select("-password");
+    if (!user) return unauthorized();
     req.user = user;
     next();
   } catch (error) {
-    if (process.env.NODE_ENV === "dev") {
-      console.error("Error in protectRoute", error);
-    }
-    return res.status(500).json({ success: false, message: error.message });
+    next(error);
   }
 };
